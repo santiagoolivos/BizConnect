@@ -50,8 +50,8 @@ export class USASpendingAdapter implements IngestionAdapter {
       });
 
       if (!response.ok) {
-        console.warn(`[USAspending] API returned ${response.status}, using fallback data`);
-        return this.getFallbackOpportunities();
+        console.warn(`[USAspending] API returned ${response.status}, skipping...`);
+        return [];
       }
 
       const data = await response.json();
@@ -66,99 +66,13 @@ export class USASpendingAdapter implements IngestionAdapter {
         }
       }
 
-      if (opportunities.length === 0) {
-        console.log("[USAspending] No valid opportunities found, using fallback");
-        return this.getFallbackOpportunities();
-      }
-
       console.log(`[USAspending] Fetched ${opportunities.length} opportunities`);
     } catch (error) {
       console.error("[USAspending] Error fetching opportunities:", error);
-      return this.getFallbackOpportunities();
+      return [];
     }
 
     return opportunities;
-  }
-
-  private getFallbackOpportunities(): OpportunityInsert[] {
-    // Return sample contract opportunities
-    const samples = [
-      {
-        id: "CONT-2024-001",
-        title: "IT Infrastructure Modernization Services",
-        agency: "Department of Defense",
-        recipient: "Tech Solutions Inc",
-        description: "Cloud migration and infrastructure modernization for military systems.",
-        amount: 2500000,
-        naics: "541512",
-        city: "Arlington",
-        state: "VA",
-      },
-      {
-        id: "CONT-2024-002",
-        title: "Healthcare Data Analytics Platform",
-        agency: "Department of Health and Human Services",
-        recipient: "HealthTech Corp",
-        description: "Development of analytics platform for healthcare data management.",
-        amount: 1800000,
-        naics: "541511",
-        city: "Bethesda",
-        state: "MD",
-      },
-      {
-        id: "CONT-2024-003",
-        title: "Cybersecurity Assessment Services",
-        agency: "Department of Homeland Security",
-        recipient: "SecureNet LLC",
-        description: "Comprehensive security assessments for federal networks.",
-        amount: 950000,
-        naics: "541519",
-        city: "Washington",
-        state: "DC",
-      },
-      {
-        id: "CONT-2024-004",
-        title: "Environmental Remediation Project",
-        agency: "Environmental Protection Agency",
-        recipient: "GreenClean Services",
-        description: "Soil and groundwater remediation at contaminated sites.",
-        amount: 3200000,
-        naics: "562910",
-        city: "Denver",
-        state: "CO",
-      },
-      {
-        id: "CONT-2024-005",
-        title: "Training and Development Program",
-        agency: "Office of Personnel Management",
-        recipient: "Learning Solutions Group",
-        description: "Federal employee training and professional development.",
-        amount: 750000,
-        naics: "611430",
-        city: "Washington",
-        state: "DC",
-      },
-    ];
-
-    return samples.map((s) => ({
-      source: this.source,
-      source_id: s.id,
-      title: s.title,
-      description: s.description,
-      buyer_name: s.agency,
-      buyer_type: "federal" as const,
-      opportunity_type: "contract" as const,
-      naics_codes: [s.naics],
-      posted_date: new Date().toISOString(),
-      due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      estimated_value_min: s.amount,
-      estimated_value_max: s.amount,
-      place_of_performance_city: s.city,
-      place_of_performance_state: s.state,
-      source_url: `https://www.usaspending.gov/award/${s.id}`,
-      status: "active" as const,
-      raw_payload: { sample: true, ...s } as Json,
-    }));
   }
 
   private transformOpportunity(raw: Record<string, unknown>): OpportunityInsert {
@@ -219,6 +133,7 @@ export class USASpendingAdapter implements IngestionAdapter {
         raw.place_of_performance_state_code ||
         ""
       ) || null,
+      country: "US",
       source_url: `https://www.usaspending.gov/award/${awardId}`,
       status: "active",
       raw_payload: raw as Json,

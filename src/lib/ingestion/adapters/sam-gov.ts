@@ -73,6 +73,7 @@ export class SamGovAdapter implements IngestionAdapter {
       due_date: raw.responseDeadLine || null,
       place_of_performance_city: raw.placeOfPerformance?.city || null,
       place_of_performance_state: raw.placeOfPerformance?.state || null,
+      country: "US",
       source_url: raw.uiLink || `https://sam.gov/opp/${raw.noticeId}/view`,
       status: "active",
       raw_payload: raw as unknown as Json,

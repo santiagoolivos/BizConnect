@@ -7,10 +7,25 @@ import type { Tables } from "@/types/database";
 interface SearchParams {
   q?: string;
   type?: string;
+  country?: string;
   page?: string;
 }
 
 type Opportunity = Tables<"opportunities">;
+
+const COUNTRIES = [
+  { code: "", label: "All Countries" },
+  { code: "US", label: "United States" },
+  { code: "CL", label: "Chile" },
+];
+
+function getCountryFlag(code: string): string {
+  const flags: Record<string, string> = {
+    US: "🇺🇸",
+    CL: "🇨🇱",
+  };
+  return flags[code] || "🌍";
+}
 
 export default async function PublicOpportunitiesPage({
   searchParams,
@@ -38,10 +53,24 @@ export default async function PublicOpportunitiesPage({
     query = query.eq("opportunity_type", params.type);
   }
 
+  if (params.country) {
+    query = query.eq("country", params.country);
+  }
+
   const { data, count } = await query;
   const opportunities = data as Opportunity[] | null;
 
   const totalPages = Math.ceil((count || 0) / limit);
+
+  // Build pagination URL with all params
+  const buildUrl = (newPage: number) => {
+    const urlParams = new URLSearchParams();
+    urlParams.set("page", String(newPage));
+    if (params.q) urlParams.set("q", params.q);
+    if (params.type) urlParams.set("type", params.type);
+    if (params.country) urlParams.set("country", params.country);
+    return `/opportunities?${urlParams.toString()}`;
+  };
 
   return (
     <div className="container-wide py-8">
@@ -52,17 +81,36 @@ export default async function PublicOpportunitiesPage({
         </p>
       </div>
 
-      <div className="flex gap-4 mb-6">
-        <form className="flex-1 flex gap-2" action="/opportunities">
-          <Input
-            name="q"
-            placeholder="Search opportunities..."
-            defaultValue={params.q}
-            className="max-w-md"
-          />
-          <Button type="submit">Search</Button>
-        </form>
-      </div>
+      <form className="flex flex-wrap gap-4 mb-6" action="/opportunities">
+        <Input
+          name="q"
+          placeholder="Search opportunities..."
+          defaultValue={params.q}
+          className="flex-1 min-w-[200px] max-w-md"
+        />
+        <select
+          name="country"
+          defaultValue={params.country || ""}
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+        >
+          {COUNTRIES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.code ? `${getCountryFlag(c.code)} ` : ""}{c.label}
+            </option>
+          ))}
+        </select>
+        <select
+          name="type"
+          defaultValue={params.type || ""}
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+        >
+          <option value="">All types</option>
+          <option value="contract">Contracts</option>
+          <option value="grant">Grants</option>
+          <option value="subcontract">Subcontracts</option>
+        </select>
+        <Button type="submit">Search</Button>
+      </form>
 
       {opportunities && opportunities.length > 0 ? (
         <div className="space-y-4">
@@ -71,7 +119,10 @@ export default async function PublicOpportunitiesPage({
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div>
-                    <CardTitle className="text-lg">{opp.title}</CardTitle>
+                    <div className="flex items-center gap-2">
+                      <span className="text-lg">{getCountryFlag(opp.country)}</span>
+                      <CardTitle className="text-lg">{opp.title}</CardTitle>
+                    </div>
                     <p className="text-sm text-muted-foreground mt-1">
                       {opp.buyer_name} • {opp.source.replace("_", ".").toUpperCase()}
                     </p>
@@ -85,7 +136,7 @@ export default async function PublicOpportunitiesPage({
                 <p className="text-sm text-muted-foreground line-clamp-2">
                   {opp.description || "No description available"}
                 </p>
-                <div className="flex gap-4 mt-4 text-sm">
+                <div className="flex flex-wrap gap-4 mt-4 text-sm">
                   {opp.estimated_value_max && (
                     <span>Value: {formatCurrency(opp.estimated_value_max)}</span>
                   )}
@@ -105,7 +156,7 @@ export default async function PublicOpportunitiesPage({
                   rel="noopener noreferrer"
                 >
                   <Button variant="outline" size="sm">
-                    View source
+                    View original
                   </Button>
                 </a>
               </CardFooter>
@@ -115,9 +166,7 @@ export default async function PublicOpportunitiesPage({
           {totalPages > 1 && (
             <div className="flex justify-center gap-2 pt-4">
               {page > 1 && (
-                <Link
-                  href={`/opportunities?page=${page - 1}${params.q ? `&q=${params.q}` : ""}`}
-                >
+                <Link href={buildUrl(page - 1)}>
                   <Button variant="outline">Previous</Button>
                 </Link>
               )}
@@ -125,9 +174,7 @@ export default async function PublicOpportunitiesPage({
                 Page {page} of {totalPages}
               </span>
               {page < totalPages && (
-                <Link
-                  href={`/opportunities?page=${page + 1}${params.q ? `&q=${params.q}` : ""}`}
-                >
+                <Link href={buildUrl(page + 1)}>
                   <Button variant="outline">Next</Button>
                 </Link>
               )}

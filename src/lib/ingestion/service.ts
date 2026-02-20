@@ -1,6 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import type { IngestionAdapter, IngestionResult, OpportunityInsert, OpportunitySource } from "./types";
-import { SamGovAdapter, GrantsGovAdapter, USASpendingAdapter, TenderScraperAdapter } from "./adapters";
+import {
+  SamGovAdapter,
+  GrantsGovAdapter,
+  USASpendingAdapter,
+  TenderScraperAdapter,
+  MercadoPublicoAdapter,
+} from "./adapters";
 
 export class IngestionService {
   // Using any type for supabase to avoid complex type issues with RLS-protected tables
@@ -20,6 +26,7 @@ export class IngestionService {
       new GrantsGovAdapter(),
       new USASpendingAdapter(),
       new TenderScraperAdapter(),
+      new MercadoPublicoAdapter(), // Chile
     ];
   }
 

@@ -1,6 +1,6 @@
 import type { InsertTables } from "@/types/database";
 
-export type OpportunitySource = "sam_gov" | "grants_gov" | "usaspending" | "sba_subnet";
+export type OpportunitySource = "sam_gov" | "grants_gov" | "usaspending" | "sba_subnet" | "mercadopublico_cl";
 
 export type OpportunityInsert = InsertTables<"opportunities">;
 

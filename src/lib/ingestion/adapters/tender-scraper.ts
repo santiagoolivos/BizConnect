@@ -93,6 +93,7 @@ export class TenderScraperAdapter implements IngestionAdapter {
           naics_codes: [],
           posted_date: new Date().toISOString(),
           source_url: sourceUrl,
+          country: "US",
           status: "active",
           raw_payload: { source: sourceName, scraped_at: new Date().toISOString() } as Json,
         });
@@ -143,6 +144,7 @@ export class TenderScraperAdapter implements IngestionAdapter {
       due_date: data.validThrough ? String(data.validThrough) : null,
       estimated_value_min: data.price ? Number(data.price) : null,
       source_url: String(data.url || sourceUrl),
+      country: "US",
       status: "active",
       raw_payload: data as Json,
     };

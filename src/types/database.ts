@@ -104,7 +104,7 @@ export type Database = {
       opportunities: {
         Row: {
           id: string;
-          source: "sam_gov" | "grants_gov" | "usaspending" | "sba_subnet";
+          source: "sam_gov" | "grants_gov" | "usaspending" | "sba_subnet" | "mercadopublico_cl";
           source_id: string;
           title: string;
           description: string | null;
@@ -120,6 +120,7 @@ export type Database = {
           estimated_value_max: number | null;
           place_of_performance_city: string | null;
           place_of_performance_state: string | null;
+          country: string;
           source_url: string;
           status: "active" | "closed" | "archived" | "cancelled";
           raw_payload: Json | null;
@@ -128,7 +129,7 @@ export type Database = {
         };
         Insert: {
           id?: string;
-          source: "sam_gov" | "grants_gov" | "usaspending" | "sba_subnet";
+          source: "sam_gov" | "grants_gov" | "usaspending" | "sba_subnet" | "mercadopublico_cl";
           source_id: string;
           title: string;
           description?: string | null;
@@ -144,6 +145,7 @@ export type Database = {
           estimated_value_max?: number | null;
           place_of_performance_city?: string | null;
           place_of_performance_state?: string | null;
+          country?: string;
           source_url: string;
           status?: "active" | "closed" | "archived" | "cancelled";
           raw_payload?: Json | null;
@@ -165,6 +167,7 @@ export type Database = {
           estimated_value_max?: number | null;
           place_of_performance_city?: string | null;
           place_of_performance_state?: string | null;
+          country?: string;
           source_url?: string;
           status?: "active" | "closed" | "archived" | "cancelled";
           raw_payload?: Json | null;
