@@ -1,0 +1,946 @@
+openapi: 3.1.0
+info:
+  title: BizConnect API
+  description: |
+    B2B LinkedIn for Companies - US Contracting Opportunities Network
+
+    BizConnect connects companies with government and private contracting
+    opportunities across the United States. Companies can discover RFPs,
+    grants, and subcontracting opportunities while networking with other
+    businesses.
+  version: 1.0.0
+  contact:
+    name: BizConnect Support
+    email: support@bizconnect.com
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://api.bizconnect.com/v1
+    description: Production
+  - url: http://localhost:3000/api/v1
+    description: Development
+
+tags:
+  - name: Opportunities
+    description: Contract opportunities, grants, and RFPs
+  - name: Companies
+    description: Company profiles and directory
+  - name: Users
+    description: User profiles and authentication
+  - name: Saved
+    description: Saved/followed opportunities
+
+components:
+  schemas:
+    # === ENUMS ===
+    CompanySize:
+      type: string
+      enum: [small, medium, large, enterprise]
+      description: Company size classification
+
+    UserCompanyRole:
+      type: string
+      enum: [owner, admin, member]
+      description: User's role within a company
+
+    OpportunitySource:
+      type: string
+      enum: [sam_gov, grants_gov, usaspending, sba_subnet]
+      description: Data source for the opportunity
+
+    OpportunityStatus:
+      type: string
+      enum: [active, closed, archived, cancelled]
+      description: Current status of the opportunity
+
+    OpportunityType:
+      type: string
+      enum: [contract, grant, subcontract]
+      description: Type of opportunity
+
+    BuyerType:
+      type: string
+      enum: [federal, state, local, private]
+      description: Type of buyer/agency
+
+    IngestionStatus:
+      type: string
+      enum: [running, success, partial, failed]
+      description: Status of data ingestion job
+
+    # === CORE ENTITIES ===
+    Profile:
+      type: object
+      description: User profile information
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique user identifier
+        full_name:
+          type: string
+          maxLength: 255
+          description: User's full name
+        avatar_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL to user's avatar image
+        created_at:
+          type: string
+          format: date-time
+          description: Account creation timestamp
+        updated_at:
+          type: string
+          format: date-time
+          description: Last update timestamp
+      required: [id, full_name, created_at, updated_at]
+
+    ProfileUpdate:
+      type: object
+      description: Profile update payload
+      properties:
+        full_name:
+          type: string
+          maxLength: 255
+        avatar_url:
+          type: string
+          format: uri
+
+    Company:
+      type: object
+      description: Company profile
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        slug:
+          type: string
+          pattern: ^[a-z0-9-]+$
+          maxLength: 100
+          description: URL-friendly identifier
+        description:
+          type: string
+          maxLength: 2000
+          nullable: true
+        website:
+          type: string
+          format: uri
+          nullable: true
+        logo_url:
+          type: string
+          format: uri
+          nullable: true
+        hq_city:
+          type: string
+          maxLength: 100
+          nullable: true
+        hq_state:
+          type: string
+          maxLength: 2
+          description: US state code (e.g., CA, NY)
+          nullable: true
+        industries:
+          type: array
+          items:
+            type: string
+          default: []
+          description: Industry classifications
+        capabilities:
+          type: array
+          items:
+            type: string
+          default: []
+          description: Company capabilities/services
+        company_size:
+          $ref: '#/components/schemas/CompanySize'
+          nullable: true
+        verified:
+          type: boolean
+          default: false
+          description: Whether company domain is verified
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, name, slug, verified, created_at, updated_at]
+
+    CompanyCreate:
+      type: object
+      description: Create company payload
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 2000
+        website:
+          type: string
+          format: uri
+        hq_city:
+          type: string
+        hq_state:
+          type: string
+          maxLength: 2
+        industries:
+          type: array
+          items:
+            type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+        company_size:
+          $ref: '#/components/schemas/CompanySize'
+      required: [name, website]
+
+    CompanyUpdate:
+      type: object
+      description: Update company payload
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 2000
+        website:
+          type: string
+          format: uri
+        logo_url:
+          type: string
+          format: uri
+        hq_city:
+          type: string
+        hq_state:
+          type: string
+          maxLength: 2
+        industries:
+          type: array
+          items:
+            type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+        company_size:
+          $ref: '#/components/schemas/CompanySize'
+
+    CompanyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Company'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    UserCompany:
+      type: object
+      description: User-Company membership
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/UserCompanyRole'
+        verified_email:
+          type: string
+          format: email
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        company:
+          $ref: '#/components/schemas/Company'
+      required: [id, user_id, company_id, role, created_at]
+
+    Opportunity:
+      type: object
+      description: Contracting opportunity
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/OpportunitySource'
+        source_id:
+          type: string
+          description: Original ID from the source system
+        title:
+          type: string
+          maxLength: 500
+        description:
+          type: string
+          nullable: true
+        buyer_name:
+          type: string
+          maxLength: 255
+          nullable: true
+          description: Agency or organization name
+        buyer_type:
+          $ref: '#/components/schemas/BuyerType'
+          nullable: true
+        opportunity_type:
+          $ref: '#/components/schemas/OpportunityType'
+        naics_codes:
+          type: array
+          items:
+            type: string
+          description: North American Industry Classification System codes
+          default: []
+        set_aside_type:
+          type: string
+          nullable: true
+          description: Small business set-aside designation (e.g., 8a, HUBZone)
+        posted_date:
+          type: string
+          format: date-time
+          nullable: true
+        due_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: Response deadline
+        response_deadline:
+          type: string
+          format: date-time
+          nullable: true
+        estimated_value_min:
+          type: number
+          format: double
+          nullable: true
+        estimated_value_max:
+          type: number
+          format: double
+          nullable: true
+        place_of_performance_city:
+          type: string
+          nullable: true
+        place_of_performance_state:
+          type: string
+          maxLength: 2
+          nullable: true
+        source_url:
+          type: string
+          format: uri
+          description: Link to original listing
+        status:
+          $ref: '#/components/schemas/OpportunityStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required: [id, source, source_id, title, source_url, status, created_at, updated_at]
+
+    OpportunityList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opportunity'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+        filters_applied:
+          type: object
+          additionalProperties: true
+
+    SavedOpportunity:
+      type: object
+      description: User's saved opportunity
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        opportunity_id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Company on whose behalf this was saved
+        created_at:
+          type: string
+          format: date-time
+        opportunity:
+          $ref: '#/components/schemas/Opportunity'
+      required: [id, user_id, opportunity_id, created_at]
+
+    SavedOpportunityCreate:
+      type: object
+      properties:
+        opportunity_id:
+          type: string
+          format: uuid
+        company_id:
+          type: string
+          format: uuid
+          nullable: true
+      required: [opportunity_id]
+
+    SavedOpportunityList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedOpportunity'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    IngestionLog:
+      type: object
+      description: Data ingestion job log
+      properties:
+        id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/OpportunitySource'
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          $ref: '#/components/schemas/IngestionStatus'
+        records_fetched:
+          type: integer
+          default: 0
+        records_inserted:
+          type: integer
+          default: 0
+        records_updated:
+          type: integer
+          default: 0
+        records_archived:
+          type: integer
+          default: 0
+        error_message:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+      required: [id, source, started_at, status]
+
+    # === PAGINATION & COMMON ===
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        per_page:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+        total_pages:
+          type: integer
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error code
+        message:
+          type: string
+          description: Human-readable error message
+        details:
+          type: object
+          additionalProperties: true
+          description: Additional error context
+      required: [error, message]
+
+    HealthCheck:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        version:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        services:
+          type: object
+          properties:
+            database:
+              type: string
+              enum: [up, down]
+            ingestion:
+              type: object
+              properties:
+                last_run:
+                  type: string
+                  format: date-time
+                status:
+                  type: string
+
+  # === SECURITY ===
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase JWT token
+
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: API key for public API access (future)
+
+  # === COMMON PARAMETERS ===
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      description: Page number
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+
+    PerPageParam:
+      name: per_page
+      in: query
+      description: Items per page
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+    SearchParam:
+      name: q
+      in: query
+      description: Full-text search query
+      schema:
+        type: string
+
+    OpportunityId:
+      name: id
+      in: path
+      required: true
+      description: Opportunity UUID
+      schema:
+        type: string
+        format: uuid
+
+    CompanyId:
+      name: id
+      in: path
+      required: true
+      description: Company UUID
+      schema:
+        type: string
+        format: uuid
+
+    CompanySlug:
+      name: slug
+      in: path
+      required: true
+      description: Company URL slug
+      schema:
+        type: string
+
+paths:
+  # === HEALTH ===
+  /health:
+    get:
+      summary: Health check
+      tags: [System]
+      responses:
+        '200':
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCheck'
+
+  # === OPPORTUNITIES ===
+  /opportunities:
+    get:
+      summary: List opportunities
+      description: Search and filter contracting opportunities
+      tags: [Opportunities]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/OpportunityStatus'
+        - name: source
+          in: query
+          schema:
+            $ref: '#/components/schemas/OpportunitySource'
+        - name: opportunity_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/OpportunityType'
+        - name: buyer_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/BuyerType'
+        - name: state
+          in: query
+          description: US state code
+          schema:
+            type: string
+            maxLength: 2
+        - name: naics_code
+          in: query
+          description: NAICS code filter
+          schema:
+            type: string
+        - name: set_aside_type
+          in: query
+          schema:
+            type: string
+        - name: due_date_from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: value_min
+          in: query
+          schema:
+            type: number
+        - name: value_max
+          in: query
+          schema:
+            type: number
+        - name: sort
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum: [posted_date, due_date, updated_at, estimated_value_max]
+            default: posted_date
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: List of opportunities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpportunityList'
+
+  /opportunities/{id}:
+    get:
+      summary: Get opportunity by ID
+      tags: [Opportunities]
+      parameters:
+        - $ref: '#/components/parameters/OpportunityId'
+      responses:
+        '200':
+          description: Opportunity details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opportunity'
+        '404':
+          description: Opportunity not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # === COMPANIES ===
+  /companies:
+    get:
+      summary: List companies
+      description: Search and filter company directory
+      tags: [Companies]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - $ref: '#/components/parameters/SearchParam'
+        - name: industry
+          in: query
+          schema:
+            type: string
+        - name: capability
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+            maxLength: 2
+        - name: size
+          in: query
+          schema:
+            $ref: '#/components/schemas/CompanySize'
+        - name: verified
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of companies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyList'
+
+    post:
+      summary: Create company
+      tags: [Companies]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyCreate'
+      responses:
+        '201':
+          description: Company created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /companies/{slug}:
+    get:
+      summary: Get company by slug
+      tags: [Companies]
+      parameters:
+        - $ref: '#/components/parameters/CompanySlug'
+      responses:
+        '200':
+          description: Company profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '404':
+          description: Company not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /companies/{id}:
+    patch:
+      summary: Update company
+      tags: [Companies]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyUpdate'
+      responses:
+        '200':
+          description: Company updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - not a company admin
+        '404':
+          description: Company not found
+
+    delete:
+      summary: Delete company
+      tags: [Companies]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CompanyId'
+      responses:
+        '204':
+          description: Company deleted
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - not company owner
+
+  # === SAVED OPPORTUNITIES ===
+  /saved:
+    get:
+      summary: List saved opportunities
+      tags: [Saved]
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/PerPageParam'
+        - name: company_id
+          in: query
+          description: Filter by company
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of saved opportunities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedOpportunityList'
+        '401':
+          description: Unauthorized
+
+    post:
+      summary: Save opportunity
+      tags: [Saved]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedOpportunityCreate'
+      responses:
+        '201':
+          description: Opportunity saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedOpportunity'
+        '401':
+          description: Unauthorized
+        '409':
+          description: Already saved
+
+  /saved/{opportunity_id}:
+    delete:
+      summary: Unsave opportunity
+      tags: [Saved]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: opportunity_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Opportunity unsaved
+        '401':
+          description: Unauthorized
+        '404':
+          description: Not found in saved
+
+  # === USER ===
+  /users/me:
+    get:
+      summary: Get current user profile
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          description: Unauthorized
+
+    patch:
+      summary: Update current user profile
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          description: Unauthorized
+
+  /users/me/companies:
+    get:
+      summary: Get current user's companies
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User's company memberships
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserCompany'
+        '401':
+          description: Unauthorized
