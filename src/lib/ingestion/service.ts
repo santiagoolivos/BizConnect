@@ -94,10 +94,21 @@ export class IngestionService {
     let updated = 0;
     const errors: string[] = [];
 
+    // Deduplicate by source+source_id (keep last occurrence)
+    const seen = new Map<string, OpportunityInsert>();
+    for (const opp of opportunities) {
+      seen.set(`${opp.source}::${opp.source_id}`, opp);
+    }
+    const deduped = Array.from(seen.values());
+
+    if (deduped.length < opportunities.length) {
+      console.log(`[IngestionService] Deduped: ${opportunities.length} → ${deduped.length}`);
+    }
+
     // Process in batches using upsert
     const batchSize = 50;
-    for (let i = 0; i < opportunities.length; i += batchSize) {
-      const batch = opportunities.slice(i, i + batchSize);
+    for (let i = 0; i < deduped.length; i += batchSize) {
+      const batch = deduped.slice(i, i + batchSize);
 
       // Use upsert with onConflict to handle insert/update automatically
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -118,6 +129,7 @@ export class IngestionService {
         estimated_value_max: opp.estimated_value_max ?? null,
         place_of_performance_city: opp.place_of_performance_city ?? null,
         place_of_performance_state: opp.place_of_performance_state ?? null,
+        country: opp.country ?? "US",
         source_url: opp.source_url,
         status: opp.status ?? "active",
         raw_payload: opp.raw_payload ?? null,
@@ -132,7 +144,8 @@ export class IngestionService {
         .select("id");
 
       if (error) {
-        errors.push(`Batch upsert error: ${error.message}`);
+        console.error(`[IngestionService] Batch upsert error:`, error.message, error.details, error.hint);
+        errors.push(`Batch upsert error: ${error.message} | ${error.details || ""} | ${error.hint || ""}`);
       } else {
         // Count as inserted (upsert doesn't differentiate)
         inserted += data?.length || 0;

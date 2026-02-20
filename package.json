@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "ingest": "node scripts/ingest.mjs",
+    "ingest:cl": "node scripts/ingest.mjs --source mercadopublico_cl",
+    "ingest:us": "node scripts/ingest.mjs --source usaspending"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",

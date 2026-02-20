@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getIngestionService } from "@/lib/ingestion";
+import type { OpportunitySource } from "@/lib/ingestion";
 
 // This endpoint is called by Vercel Cron every 2 hours
 // Configure in vercel.json: { "crons": [{ "path": "/api/cron/ingest", "schedule": "0 */2 * * *" }] }
+//
+// Manual usage:
+//   GET/POST /api/cron/ingest              → run all sources
+//   GET/POST /api/cron/ingest?source=X     → run single source
+//   Valid sources: sam_gov, grants_gov, usaspending, sba_subnet, mercadopublico_cl
 
 export const runtime = "nodejs";
 export const maxDuration = 300; // 5 minutes max
@@ -18,9 +24,20 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    console.log("[Cron] Starting scheduled ingestion...");
     const service = getIngestionService();
-    const results = await service.runAll();
+
+    // Support ?source=X to run a single adapter
+    const sourceParam = request.nextUrl.searchParams.get("source") as OpportunitySource | null;
+
+    let results;
+    if (sourceParam) {
+      console.log(`[Cron] Starting ingestion for source: ${sourceParam}`);
+      const result = await service.runSource(sourceParam);
+      results = [result];
+    } else {
+      console.log("[Cron] Starting full ingestion run...");
+      results = await service.runAll();
+    }
 
     const summary = {
       timestamp: new Date().toISOString(),

@@ -41,6 +41,7 @@ export class USASpendingAdapter implements IngestionAdapter {
             "NAICS Code",
             "Place of Performance City",
             "Place of Performance State Code",
+            "generated_internal_id",
           ],
           limit: 100,
           page: 1,
@@ -73,6 +74,16 @@ export class USASpendingAdapter implements IngestionAdapter {
     }
 
     return opportunities;
+  }
+
+  private buildAwardUrl(raw: Record<string, unknown>, fallbackId: string): string {
+    // Use generated_internal_id if available (this is the correct URL path)
+    const internalId = raw["generated_internal_id"] || raw.generated_internal_id;
+    if (internalId) {
+      return `https://www.usaspending.gov/award/${internalId}`;
+    }
+    // Fallback to search page with the award ID
+    return `https://www.usaspending.gov/search/?tableType=contracts&keyword=${encodeURIComponent(fallbackId)}`;
   }
 
   private transformOpportunity(raw: Record<string, unknown>): OpportunityInsert {
@@ -134,7 +145,7 @@ export class USASpendingAdapter implements IngestionAdapter {
         ""
       ) || null,
       country: "US",
-      source_url: `https://www.usaspending.gov/award/${awardId}`,
+      source_url: this.buildAwardUrl(raw, awardId),
       status: "active",
       raw_payload: raw as Json,
     };
